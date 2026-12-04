@@ -196,9 +196,9 @@ void main() {
       );
       expect(find.text('Descargar'), findsNothing);
       expect(find.text('CANALES DE COMUNICACIÓN'), findsOneWidget);
-      expect(find.text('Mesh · desactivado'), findsOneWidget);
+      expect(find.text('Mesh · apagado'), findsOneWidget);
       expect(
-        find.text('Satélite · no disponible en este dispositivo'),
+        find.text('Satélite · este teléfono no lo permite'),
         findsOneWidget,
       );
       expect(find.text('DATOS GUARDADOS EN TU TELÉFONO'), findsOneWidget);
@@ -265,7 +265,7 @@ void main() {
     testWidgets('Mesh is turned on from the settings', (tester) async {
       final controller = _MeshController();
       await pump(tester, UserRole.citizen, mesh: MeshCubit(controller));
-      expect(find.text('Mesh · desactivado'), findsOneWidget);
+      expect(find.text('Mesh · apagado'), findsOneWidget);
 
       await tester.tap(find.text('Compartir SOS por Mesh'));
       await tester.pumpAndSettle();

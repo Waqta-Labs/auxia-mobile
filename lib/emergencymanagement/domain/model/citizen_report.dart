@@ -98,6 +98,11 @@ enum CitizenReportStatus {
   /// Saved on the device ("Guardado en dispositivo").
   saved,
 
+  /// Handed to a nearby phone over Mesh, which will upload it when it has
+  /// signal ("Enviado por Mesh"). The backend does not have it yet, and there
+  /// is no confirmation that it will: this phone still sends it on its own.
+  sentByMesh,
+
   /// Being sent ("Transmitiendo…").
   transmitting,
 
@@ -107,7 +112,7 @@ enum CitizenReportStatus {
   /// keeps asking (plan D2).
   received,
 
-  /// Prioritized by the AI ("Priorizado por IA · 94").
+  /// Prioritized by the AI ("Prioridad crítica · 94 de 100").
   prioritized,
 
   /// An authority of the Centro de Mando approved a plan for the zone after
@@ -124,7 +129,7 @@ enum CitizenReportStatus {
   /// How many of the four progress segments of A_05 are filled.
   int get completedSteps => switch (this) {
     saved => 1,
-    transmitting || received => 2,
+    sentByMesh || transmitting || received => 2,
     prioritized || accepted => 3,
     brigadeOnTheWay => 4,
   };
@@ -166,8 +171,11 @@ final class CitizenReport extends Equatable {
   /// brigade on the way.
   final DateTime? acceptedAt;
 
-  /// Whether it is still on the device, so the detail can be added to it.
-  bool get isUnsent => status == CitizenReportStatus.saved;
+  /// Whether the backend does not have it yet, so the detail can be added to
+  /// it (also when a nearby phone already carries it over Mesh).
+  bool get isUnsent =>
+      status == CitizenReportStatus.saved ||
+      status == CitizenReportStatus.sentByMesh;
 
   CitizenReport withDetail(EmergencyDetail detail) => _copy(detail: detail);
 

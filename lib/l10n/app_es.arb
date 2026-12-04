@@ -197,7 +197,7 @@
   "gpsLocating": "Buscando señal GPS…",
   "gpsUnavailable": "GPS no disponible · el SOS se envía sin ubicación",
   "gpsPermissionDenied": "Activa la ubicación para enviar tu posición con el SOS",
-  "sosQueue": "{count, plural, =0{Sin reportes en cola} =1{1 reporte en cola · sincroniza al conectar} other{{count} reportes en cola · sincroniza al conectar}}",
+  "sosQueue": "{count, plural, =0{No tienes reportes pendientes de envío} =1{1 reporte espera señal · se envía solo al conectar} other{{count} reportes esperan señal · se envían solos al conectar}}",
   "@sosQueue": {
     "placeholders": {
       "count": {
@@ -252,7 +252,7 @@
       }
     }
   },
-  "reportsChannels": "Canales de sincronización",
+  "reportsChannels": "Cómo se envían tus reportes",
   "channelCellular": "Celular",
   "channelWifi": "Wi-Fi",
   "channelMesh": "Mesh",
@@ -265,12 +265,22 @@
       }
     }
   },
-  "channelSatelliteUnavailable": "Satélite · no disponible en este dispositivo",
+  "channelSatelliteUnavailable": "Satélite · este teléfono no lo permite",
   "@channelSatelliteUnavailable": {
     "description": "A phone does not let an app send by satellite (plan D5)."
   },
   "channelMeshUnsupported": "Mesh · solo en Android",
-  "channelMeshOff": "Mesh · desactivado",
+  "channelMeshOff": "Mesh · apagado",
+  "channelsSendingBy": "Tus reportes se envían por {channel}.",
+  "@channelsSendingBy": {
+    "description": "A_05: the channel the reports leave by now (heuristic #3).",
+    "placeholders": {
+      "channel": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsNoneAvailable": "Sin conexión: tus reportes esperan en el teléfono y se envían solos al volver la señal.",
   "channelMeshSearching": "Mesh · buscando teléfonos",
   "channelMeshPeers": "{count, plural, =1{Mesh · 1 teléfono cerca} other{Mesh · {count} teléfonos cerca}}",
   "@channelMeshPeers": {
@@ -293,8 +303,8 @@
   "@settingsSaved": {
     "description": "A_06 / A_09: a setting was saved (6.4.4)."
   },
-  "actionForceRetry": "Forzar reintento de sincronización",
-  "reportsQueue": "{count, plural, =1{Cola local · 1 reporte} other{Cola local · {count} reportes}}",
+  "actionForceRetry": "Volver a enviar ahora",
+  "reportsQueue": "{count, plural, =1{1 reporte en este teléfono} other{{count} reportes en este teléfono}}",
   "@reportsQueue": {
     "placeholders": {
       "count": {
@@ -314,6 +324,10 @@
     }
   },
   "statusSaved": "Guardado en dispositivo",
+  "statusSentByMesh": "Enviado por Mesh · esperando señal de otro teléfono",
+  "@statusSentByMesh": {
+    "description": "A_05: a nearby phone took the SOS over Mesh; the backend does not have it yet."
+  },
   "statusRetrying": "Reintento de envío · intento {attempts}",
   "@statusRetrying": {
     "description": "A_05: a saved report whose sending failed and is retried (6.4.4).",
@@ -332,14 +346,22 @@
   "@statusReceived": {
     "description": "A_05: the backend has the report, the AI has not prioritized it yet."
   },
-  "statusPrioritized": "Priorizado por IA · {score}",
+  "statusPrioritized": "Prioridad {level} · {score} de 100",
   "@statusPrioritized": {
+    "description": "A_05: urgency level and Urgency Score of the zone, so the number has a scale (heuristic #2).",
     "placeholders": {
+      "level": {
+        "type": "String"
+      },
       "score": {
         "type": "String"
       }
     }
   },
+  "urgencyCritical": "crítica",
+  "urgencyHigh": "alta",
+  "urgencyMedium": "media",
+  "urgencyLow": "baja",
   "statusPrioritizedNoScore": "Priorizado por IA",
   "statusAccepted": "Aceptado por el centro de mando · {time}",
   "@statusAccepted": {

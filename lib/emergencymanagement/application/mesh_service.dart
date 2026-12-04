@@ -29,6 +29,26 @@ abstract interface class MeshPermissions {
   Future<bool> request();
 }
 
+/// Keeps the phone working for Mesh while the screen is off (an Android
+/// foreground service with its notification). It never throws: if the
+/// system refuses it, Mesh still runs while the app is open.
+abstract interface class MeshKeepAlive {
+  Future<void> start();
+
+  Future<void> stop();
+}
+
+/// Does nothing: for platforms and tests without a background service.
+class NoMeshKeepAlive implements MeshKeepAlive {
+  const NoMeshKeepAlive();
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> stop() async {}
+}
+
 /// Whether the user turned Mesh on (A_06 / A_09).
 abstract interface class MeshSettings {
   Future<bool> enabled();
@@ -82,7 +102,8 @@ abstract interface class MeshController {
 
 /// Mesh of the phone (plan D5): while it is on, it connects to nearby phones
 /// with AuxIA, gives them the SOS that did not leave yet and keeps theirs to
-/// upload or pass on. It runs while the app is open.
+/// upload or pass on. It runs while the app is open, and with the screen off
+/// too when a [MeshKeepAlive] keeps the phone awake for it.
 class MeshService implements MeshController {
   MeshService(
     this._network,
@@ -90,12 +111,14 @@ class MeshService implements MeshController {
     this._settings,
     this._relay, {
     this.resendEvery = const Duration(seconds: 30),
+    this._keepAlive = const NoMeshKeepAlive(),
   }) : _state = MeshState(supported: _network.supported);
 
   final MeshNetwork _network;
   final MeshPermissions _permissions;
   final MeshSettings _settings;
   final MeshRelayService _relay;
+  final MeshKeepAlive _keepAlive;
 
   /// New SOS reach the phones already connected this often.
   final Duration resendEvery;
@@ -144,6 +167,7 @@ class MeshService implements MeshController {
     _emit(_state.copyWith(enabled: true, permissionDenied: false));
     if (_running) return;
     _running = true;
+    await _keepAlive.start();
     await _network.start(
       onConnected: (peer) {
         _peers.add(peer);
@@ -165,7 +189,10 @@ class MeshService implements MeshController {
   Future<void> _end() async {
     _resend?.cancel();
     _resend = null;
-    if (_running) await _network.stop();
+    if (_running) {
+      await _network.stop();
+      await _keepAlive.stop();
+    }
     _running = false;
     _peers.clear();
     _emit(_state.copyWith(peers: 0));
@@ -181,6 +208,7 @@ class MeshService implements MeshController {
       for (final packet in packets) {
         try {
           await _network.send(peer, packet.encode());
+          await _relay.markHandedOff(packet);
         } on Exception {
           // The phone moved away: it gets them again when it reconnects.
           break;

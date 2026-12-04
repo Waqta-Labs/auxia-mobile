@@ -67,6 +67,16 @@ class _Permissions implements MeshPermissions {
   Future<bool> request() async => granted;
 }
 
+class _KeepAlive implements MeshKeepAlive {
+  final List<String> calls = [];
+
+  @override
+  Future<void> start() async => calls.add('start');
+
+  @override
+  Future<void> stop() async => calls.add('stop');
+}
+
 class _Settings implements MeshSettings {
   bool on = false;
 
@@ -143,6 +153,11 @@ void main() {
       final queued = await vecino.outbox.find('relay-${sos.id}');
       expect(queued!.type, CitizenOutboxTypes.relay);
       expect(queued.payload, {'clientReportId': sos.id});
+      expect(
+        (await maria.reports.find(sos.id))!.status,
+        CitizenReportStatus.sentByMesh,
+        reason: 'the sender sees that a nearby phone took it',
+      );
     },
   );
 
@@ -159,6 +174,30 @@ void main() {
     await maria.mesh.setEnabled(false);
     expect(maria.radio.running, isFalse);
     expect(maria.settings.on, isFalse);
+  });
+
+  test('the background service lives only while Mesh is on', () async {
+    final keepAlive = _KeepAlive();
+    final phone = MeshService(
+      _Radio('bolsillo', air),
+      _Permissions(),
+      _Settings(),
+      MeshRelayService(
+        maria.reports,
+        SqliteMeshRelayRepository(await openTestDatabase()),
+        maria.outbox,
+        bodyOf: citizenReportBody,
+      ),
+      keepAlive: keepAlive,
+    );
+    addTearDown(phone.dispose);
+
+    await phone.setEnabled(true);
+    await phone.setEnabled(true);
+    expect(keepAlive.calls, ['start']);
+
+    await phone.setEnabled(false);
+    expect(keepAlive.calls, ['start', 'stop']);
   });
 
   test('without the permissions it stays off and says so', () async {
