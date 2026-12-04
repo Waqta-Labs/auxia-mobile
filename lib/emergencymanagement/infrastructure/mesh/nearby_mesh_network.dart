@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:nearby_connections/nearby_connections.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -24,6 +26,15 @@ class NearbyMeshNetwork implements MeshNetwork {
   final String _name;
   final Nearby _nearby = Nearby();
   final Set<String> _requested = {};
+  final Set<String> _connected = {};
+  final Map<String, int> _attempts = {};
+  bool _stopped = false;
+
+  static const String _logName = 'AuxIAMesh';
+  static const Duration _retryAfter = Duration(seconds: 5);
+  static const int _maxAttempts = 5;
+
+  void _log(String message) => debugPrint('[$_logName] $message');
 
   late void Function(String peer) _onConnected;
   late void Function(String peer) _onDisconnected;
@@ -41,7 +52,11 @@ class NearbyMeshNetwork implements MeshNetwork {
     _onConnected = onConnected;
     _onDisconnected = onDisconnected;
     _onBytes = onBytes;
-    try {
+    _stopped = false;
+    // Advertising and discovery start apart: if one fails, the other still
+    // runs, and the failure is logged and tried again (the phone may deny the
+    // location while the app is not in front).
+    await _guarded('startAdvertising', () async {
       await _nearby.startAdvertising(
         _name,
         _strategy,
@@ -50,22 +65,44 @@ class NearbyMeshNetwork implements MeshNetwork {
         onDisconnected: _disconnected,
         serviceId: serviceId,
       );
+    });
+    await _guarded('startDiscovery', () async {
       await _nearby.startDiscovery(
         _name,
         _strategy,
-        onEndpointFound: (peer, _, _) => _request(peer),
+        onEndpointFound: (peer, name, _) {
+          _log('found $peer ($name)');
+          _attempts.remove(peer);
+          unawaited(_request(peer));
+        },
         onEndpointLost: (peer) {
+          _log('lost $peer');
           if (peer != null) _requested.remove(peer);
         },
         serviceId: serviceId,
       );
-    } on PlatformException {
-      // Bluetooth off or busy: Mesh shows no phones nearby.
+    });
+  }
+
+  Future<void> _guarded(
+    String action,
+    Future<void> Function() run, [
+    int attempt = 1,
+  ]) async {
+    try {
+      await run();
+      _log('$action ok');
+    } on PlatformException catch (error) {
+      _log('$action failed ($attempt): $error');
+      if (attempt >= _maxAttempts) return;
+      Timer(_retryAfter, () {
+        if (!_stopped) unawaited(_guarded(action, run, attempt + 1));
+      });
     }
   }
 
   Future<void> _request(String peer) async {
-    if (!_requested.add(peer)) return;
+    if (_connected.contains(peer) || !_requested.add(peer)) return;
     try {
       await _nearby.requestConnection(
         _name,
@@ -74,37 +111,59 @@ class NearbyMeshNetwork implements MeshNetwork {
         onConnectionResult: _result,
         onDisconnected: _disconnected,
       );
-    } on PlatformException {
-      // Both phones asked at the same time: the other request wins.
+    } on PlatformException catch (error) {
+      // Both phones asked at the same time, or the link failed: ask again.
+      _log('requestConnection $peer failed: $error');
       _requested.remove(peer);
+      _retryLater(peer);
     }
+  }
+
+  /// A failed request is repeated a few times while the phone is in range.
+  void _retryLater(String peer) {
+    final attempts = (_attempts[peer] ?? 0) + 1;
+    if (_connected.contains(peer) || attempts > _maxAttempts) return;
+    _attempts[peer] = attempts;
+    Timer(_retryAfter, () {
+      if (!_stopped) unawaited(_request(peer));
+    });
   }
 
   /// Any phone with AuxIA is accepted: what travels is an SOS anyone may
   /// upload, never personal data of this phone.
   void _accept(String peer, ConnectionInfo _) {
+    _log('connection initiated with $peer');
     _nearby
         .acceptConnection(
           peer,
           onPayLoadRecieved: (peer, payload) {
             final bytes = payload.bytes;
             if (payload.type == PayloadType.BYTES && bytes != null) {
+              _log('payload from $peer: ${bytes.length} bytes');
               _onBytes(peer, bytes);
             }
           },
         )
-        .catchError((Object _) => false);
+        .catchError((Object error) {
+          _log('accept $peer failed: $error');
+          return false;
+        });
   }
 
   void _result(String peer, Status status) {
+    _log('result $peer: $status');
     if (status == Status.CONNECTED) {
+      _connected.add(peer);
+      _attempts.remove(peer);
       _onConnected(peer);
     } else {
       _requested.remove(peer);
+      _retryLater(peer);
     }
   }
 
   void _disconnected(String peer) {
+    _connected.remove(peer);
     _requested.remove(peer);
     _onDisconnected(peer);
   }
@@ -113,6 +172,7 @@ class NearbyMeshNetwork implements MeshNetwork {
   Future<void> send(String peer, List<int> bytes) async {
     try {
       await _nearby.sendBytesPayload(peer, Uint8List.fromList(bytes));
+      _log('payload to $peer: ${bytes.length} bytes');
     } on PlatformException catch (error) {
       throw MeshSendException('$error');
     }
@@ -120,7 +180,10 @@ class NearbyMeshNetwork implements MeshNetwork {
 
   @override
   Future<void> stop() async {
+    _stopped = true;
     _requested.clear();
+    _connected.clear();
+    _attempts.clear();
     try {
       await _nearby.stopAdvertising();
       await _nearby.stopDiscovery();
@@ -151,6 +214,9 @@ class DeviceMeshPermissions implements MeshPermissions {
       Permission.bluetoothConnect,
       Permission.nearbyWifiDevices,
       Permission.locationWhenInUse,
+      // Only for the notification of the Mesh service; denying it does not
+      // turn Mesh off.
+      Permission.notification,
     ].request();
     bool granted(Permission permission) =>
         statuses[permission]?.isGranted ?? false;

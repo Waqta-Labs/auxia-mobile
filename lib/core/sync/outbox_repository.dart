@@ -99,7 +99,7 @@ class OutboxRepository {
     'last_error': error,
   });
 
-  /// "Forzar reintento": every pending write becomes due now.
+  /// "Volver a enviar ahora": every pending write becomes due now.
   Future<void> makeAllDue() async {
     await _db.update(
       'outbox',

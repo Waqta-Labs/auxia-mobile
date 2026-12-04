@@ -94,6 +94,49 @@ void main() {
       expect(packets.single.body['clientReportId'], 'mine');
     });
 
+    test('marks an own SOS as sent over Mesh once a phone took it', () async {
+      await reports.save(ownReport('mine', CitizenReportStatus.saved));
+
+      await mesh.markHandedOff(packetOf('mine'));
+
+      final saved = (await reports.find('mine'))!;
+      expect(saved.status, CitizenReportStatus.sentByMesh);
+      expect(
+        saved.isUnsent,
+        isTrue,
+        reason: 'the backend does not have it yet',
+      );
+      expect(
+        (await mesh.outgoing()).map((p) => p.clientReportId),
+        ['mine'],
+        reason: 'it keeps being offered until the backend has it',
+      );
+    });
+
+    test(
+      'leaves a report that already uploaded, or an SOS of others',
+      () async {
+        await reports.save(
+          ownReport('uploading', CitizenReportStatus.transmitting),
+        );
+        await reports.save(ownReport('done', CitizenReportStatus.received));
+
+        await mesh.markHandedOff(packetOf('uploading'));
+        await mesh.markHandedOff(packetOf('done'));
+        await mesh.markHandedOff(packetOf('theirs', hops: 1));
+
+        expect(
+          (await reports.find('uploading'))!.status,
+          CitizenReportStatus.transmitting,
+        );
+        expect(
+          (await reports.find('done'))!.status,
+          CitizenReportStatus.received,
+        );
+        expect(await reports.find('theirs'), isNull);
+      },
+    );
+
     test('keeps an SOS of a nearby phone and queues its upload', () async {
       expect(await mesh.receive(packetOf('theirs', hops: 1)), isTrue);
 

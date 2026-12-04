@@ -69,7 +69,7 @@ class SosService {
   final DateTime Function() _clock;
   final Uuid _uuid;
 
-  /// SOS reports still waiting on the device ("3 reportes en cola").
+  /// SOS reports still waiting on the device ("3 reportes esperan señal").
   Future<int> queuedReports() =>
       _outbox.countUnsent(type: CitizenOutboxTypes.report);
 

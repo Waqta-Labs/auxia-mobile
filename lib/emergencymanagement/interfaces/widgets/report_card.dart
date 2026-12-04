@@ -26,6 +26,12 @@ import 'sos_widgets.dart';
     StatusTone.info,
   ),
   CitizenReportStatus.saved => (l10n.statusSaved, StatusTone.info),
+  // A nearby phone took it over Mesh: it left this phone, but nobody has
+  // confirmed it reached the Centro de Mando.
+  CitizenReportStatus.sentByMesh => (
+    l10n.statusSentByMesh,
+    StatusTone.progress,
+  ),
   CitizenReportStatus.transmitting => (
     l10n.statusTransmitting,
     StatusTone.progress,
@@ -33,10 +39,15 @@ import 'sos_widgets.dart';
   // Received but not prioritized yet: still the second step, but the label
   // says the Centro de Mando has it, so it does not look stuck on the device.
   CitizenReportStatus.received => (l10n.statusReceived, StatusTone.progress),
+  // The score alone does not say if it is high or low: the label gives its
+  // level and its scale (heuristic #2).
   CitizenReportStatus.prioritized => (
     report.score == null
         ? l10n.statusPrioritizedNoScore
-        : l10n.statusPrioritized(report.score!.round().toString()),
+        : l10n.statusPrioritized(
+            urgencyLevelLabel(l10n, report.score!),
+            report.score!.round().toString(),
+          ),
     StatusTone.highlight,
   ),
   // The Centro de Mando approved a plan for the zone: the citizen knows the
@@ -54,6 +65,20 @@ import 'sos_widgets.dart';
     StatusTone.success,
   ),
 };
+
+/// Lowest Urgency Score of each level, the same thresholds the AI Service
+/// uses (rules-v1): 75 critical, 50 high, 25 medium, below that low.
+const double _criticalFrom = 75;
+const double _highFrom = 50;
+const double _mediumFrom = 25;
+
+/// Urgency level of a score of 0 to 100, in words.
+String urgencyLevelLabel(AppLocalizations l10n, double score) {
+  if (score >= _criticalFrom) return l10n.urgencyCritical;
+  if (score >= _highFrom) return l10n.urgencyHigh;
+  if (score >= _mediumFrom) return l10n.urgencyMedium;
+  return l10n.urgencyLow;
+}
 
 /// Hour and minutes on the clock of the phone, such as 14:32.
 String _clock(DateTime time) {

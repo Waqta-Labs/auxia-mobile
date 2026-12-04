@@ -1,5 +1,7 @@
+import 'package:auxia_mobile/core/connectivity/connectivity_monitor.dart';
 import 'package:auxia_mobile/core/sync/outbox_repository.dart';
 import 'package:auxia_mobile/core/sync/sync_cubit.dart';
+import 'package:auxia_mobile/core/sync/sync_engine.dart';
 import 'package:auxia_mobile/emergencymanagement/application/citizen_report_sync.dart';
 import 'package:auxia_mobile/emergencymanagement/domain/model/citizen_report.dart';
 import 'package:auxia_mobile/emergencymanagement/infrastructure/persistence/sqlite_citizen_report_repository.dart';
@@ -115,13 +117,30 @@ void main() {
 
     await pump(tester);
 
-    expect(find.text('COLA LOCAL · 4 REPORTES'), findsOneWidget);
+    expect(find.text('4 REPORTES EN ESTE TELÉFONO'), findsOneWidget);
     expect(find.text('SR-0412 · Médico'), findsOneWidget);
     expect(find.text('Guardado en dispositivo'), findsOneWidget);
     expect(find.text('Transmitiendo…'), findsOneWidget);
-    expect(find.text('Priorizado por IA · 94'), findsOneWidget);
+    expect(find.text('Prioridad crítica · 94 de 100'), findsOneWidget);
     expect(find.text('Brigada en camino · ETA 12 min'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Paso 4 de 4')), findsOneWidget);
+  });
+
+  testWidgets('a report a nearby phone took says it left over Mesh', (
+    tester,
+  ) async {
+    await reports.save(
+      report('SR-0430', HelpCategory.supplies, CitizenReportStatus.sentByMesh),
+    );
+
+    await pump(tester);
+
+    expect(
+      find.text('Enviado por Mesh · esperando señal de otro teléfono'),
+      findsOneWidget,
+    );
+    expect(find.text('Guardado en dispositivo'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Paso 2 de 4')), findsOneWidget);
   });
 
   testWidgets('a received report says it waits for its priority', (
@@ -182,20 +201,67 @@ void main() {
 
     expect(find.text('Sin señal'), findsOneWidget);
     expect(find.bySemanticsLabel('Celular · no disponible'), findsOneWidget);
-    expect(find.bySemanticsLabel('Mesh · desactivado'), findsOneWidget);
+    expect(find.bySemanticsLabel('Mesh · apagado'), findsOneWidget);
     expect(
-      find.bySemanticsLabel('Satélite · no disponible en este dispositivo'),
+      find.bySemanticsLabel('Satélite · este teléfono no lo permite'),
       findsOneWidget,
     );
     // Written, not only a coral dot.
-    expect(find.text('Mesh · desactivado'), findsOneWidget);
+    expect(find.text('Mesh · apagado'), findsOneWidget);
+    expect(
+      find.text(
+        'Sin conexión: tus reportes esperan en el teléfono y se envían '
+        'solos al volver la señal.',
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('Aún no enviaste reportes'), findsOneWidget);
+  });
+
+  testWidgets('a prioritized report says its level on a scale of 100', (
+    tester,
+  ) async {
+    for (final (code, score) in [
+      ('SR-0501', 80.0),
+      ('SR-0502', 50.0),
+      ('SR-0503', 30.4),
+      ('SR-0504', 12.0),
+    ]) {
+      await reports.save(
+        report(
+          code,
+          HelpCategory.supplies,
+          CitizenReportStatus.prioritized,
+          score: score,
+        ),
+      );
+    }
+
+    await pump(tester);
+
+    expect(find.text('Prioridad crítica · 80 de 100'), findsOneWidget);
+    expect(find.text('Prioridad alta · 50 de 100'), findsOneWidget);
+    expect(find.text('Prioridad media · 30 de 100'), findsOneWidget);
+    expect(find.text('Prioridad baja · 12 de 100'), findsOneWidget);
+  });
+
+  testWidgets('online, it says which channel the reports leave by', (
+    tester,
+  ) async {
+    sync = FakeSyncController(
+      const SyncState(network: NetworkStatus({NetworkChannel.wifi})),
+    );
+
+    await pump(tester);
+
+    expect(find.text('Tus reportes se envían por Wi-Fi.'), findsOneWidget);
+    expect(find.textContaining('Sin conexión'), findsNothing);
   });
 
   testWidgets('forcing the retry asks the sync engine', (tester) async {
     await pump(tester);
 
-    await tester.tap(find.text('Forzar reintento de sincronización'));
+    await tester.tap(find.text('Volver a enviar ahora'));
     await tester.pumpAndSettle();
 
     expect(sync.retryCalls, 1);

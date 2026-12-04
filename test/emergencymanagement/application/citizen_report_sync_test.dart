@@ -122,6 +122,23 @@ void main() {
         CitizenReportStatus.saved,
       );
     });
+
+    test('a failed send keeps a report that a nearby phone carries', () async {
+      final report = await newSos();
+      await reports.save(report.withStatus(CitizenReportStatus.sentByMesh));
+      gateway.submitResult = const Left(NetworkFailure());
+
+      await CitizenReportHandler(
+        reports,
+        gateway,
+        outbox,
+      ).send((await outbox.find(report.id))!);
+
+      expect(
+        (await reports.find(report.id))!.status,
+        CitizenReportStatus.sentByMesh,
+      );
+    });
   });
 
   test('a late detail is sent as a follow-up with its own id', () async {
