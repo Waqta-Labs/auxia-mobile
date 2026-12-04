@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 
@@ -13,6 +14,7 @@ import '../../emergencymanagement/domain/repositories/citizen_report_repository.
 import '../../emergencymanagement/domain/repositories/mesh_relay_repository.dart';
 import '../../emergencymanagement/infrastructure/api/http_citizen_report_gateway.dart';
 import '../../emergencymanagement/infrastructure/device/device_quick_evidence.dart';
+import '../../emergencymanagement/infrastructure/mesh/android_mesh_keep_alive.dart';
 import '../../emergencymanagement/infrastructure/mesh/nearby_mesh_network.dart';
 import '../../emergencymanagement/infrastructure/persistence/sqlite_citizen_report_repository.dart';
 import '../../emergencymanagement/infrastructure/persistence/sqlite_mesh_relay_repository.dart';
@@ -60,6 +62,9 @@ import '../sync/sync_engine.dart';
 /// classes receive their dependencies by constructor.
 final GetIt getIt = GetIt.instance;
 
+/// What Mesh does with each SOS, visible in `adb logcat` for support.
+void _meshLog(String message) => debugPrint('[AuxIAMesh] $message');
+
 Future<void> configureDependencies({AppConfig? config}) async {
   final appConfig = config ?? AppConfig.fromEnvironment();
   const storage = FlutterSecureStorage();
@@ -89,7 +94,7 @@ Future<void> configureDependencies({AppConfig? config}) async {
           CitizenReportHandler(getIt(), getIt(), getIt()),
           CitizenReportDetailHandler(getIt(), getIt()),
           CitizenEvidenceHandler(getIt()),
-          RelayedSosHandler(getIt(), getIt()),
+          RelayedSosHandler(getIt(), getIt(), log: _meshLog),
           DeliveryRegistrationHandler(
             getIt(),
             getIt(),
@@ -150,6 +155,7 @@ Future<void> configureDependencies({AppConfig? config}) async {
         getIt(),
         getIt(),
         bodyOf: citizenReportBody,
+        log: _meshLog,
       ),
     )
     ..registerLazySingleton<MeshService>(
@@ -158,6 +164,7 @@ Future<void> configureDependencies({AppConfig? config}) async {
         DeviceMeshPermissions(),
         SqliteMeshSettings(database.db),
         getIt(),
+        keepAlive: AndroidMeshKeepAlive(),
       ),
     )
     ..registerLazySingleton<MeshCubit>(() => MeshCubit(getIt<MeshService>()))

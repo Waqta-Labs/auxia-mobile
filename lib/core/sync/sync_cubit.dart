@@ -5,7 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'sync_engine.dart';
 
 /// Exposes the [SyncController] to the widgets: connectivity badges, the sync
-/// progress bar and the "Sincronizar ahora" / "Forzar reintento" buttons.
+/// progress bar and the "Sincronizar ahora" / "Volver a enviar ahora" buttons.
 class SyncCubit extends Cubit<SyncState> {
   SyncCubit(this._engine) : super(_engine.state) {
     _subscription = _engine.states.listen(emit);

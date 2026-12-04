@@ -108,7 +108,7 @@ abstract interface class SyncController {
 /// Empties the outbox when there is network (TS-C06, R-02).
 ///
 /// It runs when the network comes back, every minute while the app is open,
-/// after each new write and when the user asks ("Forzar reintento",
+/// after each new write and when the user asks ("Volver a enviar ahora",
 /// "Sincronizar ahora").
 class SyncEngine implements SyncController {
   SyncEngine({
@@ -168,7 +168,7 @@ class SyncEngine implements SyncController {
     await _outboxSubscription?.cancel();
   }
 
-  /// "Forzar reintento de sincronización": every queued write is due now.
+  /// "Volver a enviar ahora": every queued write is due now.
   @override
   Future<void> retryAll() async {
     await _outbox.makeAllDue();

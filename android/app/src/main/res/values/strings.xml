@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mesh_channel_name">Mesh de AuxIA</string>
+    <string name="mesh_notification_title">AuxIA protege tu zona</string>
+    <string name="mesh_notification_text">Mesh activo: tu teléfono puede pasar SOS de personas cercanas sin internet.</string>
+</resources>

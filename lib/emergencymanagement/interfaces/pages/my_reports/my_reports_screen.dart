@@ -9,6 +9,7 @@ import '../../../../shared/interfaces/widgets/connectivity_badge.dart';
 import '../../../../shared/interfaces/widgets/empty_state.dart';
 import '../../../../shared/interfaces/widgets/section_label.dart';
 import '../../../../shared/interfaces/widgets/sync_channels.dart';
+import '../../mesh_cubit.dart';
 import '../../widgets/report_card.dart';
 import 'my_reports_cubit.dart';
 
@@ -84,7 +85,7 @@ class MyReportsScreen extends StatelessWidget {
     );
   }
 
-  /// "Forzar reintento de sincronización".
+  /// "Volver a enviar ahora".
   static Future<void> _retry(BuildContext context) async {
     final sync = context.read<SyncCubit>();
     final reports = context.read<MyReportsCubit>();
@@ -93,7 +94,7 @@ class MyReportsScreen extends StatelessWidget {
   }
 }
 
-/// Channels of A_05 with "Forzar reintento de sincronización".
+/// Channels of A_05 with "Volver a enviar ahora".
 class _ChannelsCard extends StatelessWidget {
   const _ChannelsCard({required this.onRetry});
 
@@ -103,12 +104,25 @@ class _ChannelsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final sync = context.watch<SyncCubit>().state;
+    final channel = sendingChannel(
+      l10n,
+      sync.network.channels,
+      context.watch<MeshCubit>().state,
+    );
 
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionLabel(l10n.reportsChannels),
+          const SizedBox(height: AppSpacing.sm),
+          // First the answer the citizen needs: will my report leave?
+          Text(
+            channel == null
+                ? l10n.channelsNoneAvailable
+                : l10n.channelsSendingBy(channel),
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
           const SizedBox(height: AppSpacing.sm),
           const SyncChannels(),
           const SizedBox(height: AppSpacing.md),

@@ -129,7 +129,7 @@ class SosScreen extends StatelessWidget {
   }
 }
 
-/// "GPS -12.0464, -77.0428 · guardado" and "3 reportes en cola".
+/// "GPS -12.0464, -77.0428 · guardado" and "3 reportes esperan señal".
 class _GpsCard extends StatelessWidget {
   const _GpsCard({required this.state, required this.onRetry});
 

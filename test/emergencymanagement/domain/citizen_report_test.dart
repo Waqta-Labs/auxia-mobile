@@ -70,13 +70,15 @@ void main() {
     );
   });
 
-  test('only a saved report can still take the detail', () {
+  test('only a report the backend does not have can still take the detail', () {
     expect(_report().isUnsent, isTrue);
+    expect(_report(status: CitizenReportStatus.sentByMesh).isUnsent, isTrue);
     expect(_report(status: CitizenReportStatus.transmitting).isUnsent, isFalse);
   });
 
   test('each status fills its steps of the four step progress', () {
     expect(CitizenReportStatus.saved.completedSteps, 1);
+    expect(CitizenReportStatus.sentByMesh.completedSteps, 2);
     expect(CitizenReportStatus.transmitting.completedSteps, 2);
     expect(CitizenReportStatus.received.completedSteps, 2);
     expect(CitizenReportStatus.prioritized.completedSteps, 3);

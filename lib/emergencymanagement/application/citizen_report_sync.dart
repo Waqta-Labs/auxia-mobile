@@ -39,7 +39,7 @@ class CitizenReportHandler implements OutboxHandler {
       latest.withStatus(
         result.isRight()
             ? CitizenReportStatus.received
-            : CitizenReportStatus.saved,
+            : _statusAfterFailure(report),
       ),
     );
     if (result.isRight()) {
@@ -47,6 +47,13 @@ class CitizenReportHandler implements OutboxHandler {
     }
     return result;
   }
+
+  /// A failed upload goes back to where the report was before the attempt:
+  /// one a nearby phone already carries stays "Enviado por Mesh".
+  CitizenReportStatus _statusAfterFailure(CitizenReport before) =>
+      before.status == CitizenReportStatus.sentByMesh
+      ? CitizenReportStatus.sentByMesh
+      : CitizenReportStatus.saved;
 }
 
 /// Uploads the photo or the audio of a stored SOS. A file that is no longer
